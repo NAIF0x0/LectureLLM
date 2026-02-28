@@ -1,215 +1,319 @@
-# Lecture LLM
+# 🎓 Lecture LLM
 
 > **Offline-first AI knowledge engine for students.**
-> Record lectures → transcribe → embed → search → RAG.
+> Record lectures → transcribe in real-time → ask questions → generate summaries. Everything runs locally, no internet required.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 
 ---
 
-## Features
+## ✨ Features
 
-| Feature | Technology |
+| Feature | Details |
 |---|---|
-| Live audio capture | FFmpeg (WASAPI / PulseAudio / AVFoundation) |
-| Near-realtime transcription | whisper.cpp (subprocess) |
-| Semantic search | Ollama embeddings + cosine similarity |
-| RAG Q&A | Ollama chat (llama3.2 or any local model) |
-| Structured summaries | Ollama chat |
-| Persistence | SQLite + SQLAlchemy (async) |
-| Internal API | FastAPI + uvicorn |
-| Desktop GUI | PySide6 |
-| Fully offline | ✅ No cloud dependencies |
+| 🎙️ Live audio capture | Captures system audio (speakers/headphones) via WASAPI loopback |
+| 📝 Real-time transcription | faster-whisper `large-v3` — supports Arabic, English, and 99+ languages |
+| 🔍 Semantic search | Embeddings stored in SQLite, cosine similarity search |
+| 🤖 Ask AI (RAG) | Answers from your lecture transcripts; falls back to general AI knowledge |
+| 📄 Smart summaries | Brief / Detailed / Bullet Points / Study Guide |
+| 💾 Fully offline | No cloud, no subscriptions, runs on your PC |
+| 🖥️ Desktop GUI | Dark-themed PySide6 interface with RTL (Arabic) support |
 
 ---
 
-## Prerequisites
+## 📋 Requirements
 
-### 1. Python 3.11+
+- **Windows 10/11** (primary), macOS, Linux
+- **Python 3.11 or newer**
+- **FFmpeg** on PATH
+- **Ollama** running locally
+- ~4 GB RAM minimum; 8 GB+ recommended for large-v3 Whisper model
 
-```bash
-python --version   # must be ≥ 3.11
+---
+
+## 🚀 Quick Start (Windows)
+
+### Step 1 — Install Python 3.11+
+
+Download from [python.org](https://www.python.org/downloads/) and make sure to check **"Add Python to PATH"** during installation.
+
+Verify:
+```
+python --version
 ```
 
-### 2. FFmpeg
+---
 
-```bash
-# Windows (via Chocolatey)
+### Step 2 — Install FFmpeg
+
+**Option A — winget (recommended):**
+```
+winget install --id Gyan.FFmpeg -e
+```
+
+**Option B — Chocolatey:**
+```
 choco install ffmpeg
-
-# macOS
-brew install ffmpeg
-
-# Ubuntu
-apt install ffmpeg
 ```
 
-### 3. whisper.cpp
+**Option C — Manual:**
+1. Download from https://ffmpeg.org/download.html (Windows builds)
+2. Extract and add the `bin/` folder to your system PATH
 
-Build from source:
-
-```bash
-git clone https://github.com/ggerganov/whisper.cpp
-cd whisper.cpp
-make -j$(nproc)
-# Download model
-bash models/download-ggml-model.sh base.en
-# Move binary and model to a known location
-cp main /usr/local/bin/whisper-cli          # Linux/macOS
-cp models/ggml-base.en.bin ~/lecture_llm_data/models/
+Verify:
 ```
-
-On Windows: compile with MSVC or MinGW, place `main.exe` on PATH.
-
-### 4. Ollama
-
-```bash
-# Install Ollama: https://ollama.com
-ollama pull llama3.2          # chat model
-ollama pull nomic-embed-text  # embedding model
-ollama serve                  # starts the local API
+ffmpeg -version
 ```
 
 ---
 
-## Installation
+### Step 3 — Install Ollama
+
+1. Download from **https://ollama.com/download**
+2. Run the installer
+3. Open a terminal and pull the required models:
 
 ```bash
-git clone <repo>
-cd lecture-llm
-pip install -e ".[dev]"      # development install
+# Chat model (used for summaries and Ask AI)
+ollama pull gpt-oss:20b
+
+# Embedding model (used for semantic search / RAG)
+ollama pull nomic-embed-text
 ```
 
-Or using `uv`:
+4. Ollama starts automatically in the background. You can verify it's running:
+```
+ollama list
+```
+
+> **Alternative:** If you have a `llama.cpp` server, set `LECTURE_LLM__BACKEND=llamacpp` in your `.env` file and point `LECTURE_LLM__LLAMACPP__BASE_URL` to your server.
+
+---
+
+### Step 4 — Install Lecture LLM
+
+**Option A — Run the pre-built EXE** *(see [Releases](https://github.com/NAIF0x0/LectureLLM/releases))*
+
+Download `LectureLLM-Setup.zip` from the latest release, extract, and run `LectureLLM.exe`. Skip to Step 5.
+
+**Option B — Install from source:**
 
 ```bash
-uv sync
+git clone https://github.com/NAIF0x0/LectureLLM.git
+cd LectureLLM
+
+# Create virtual environment
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # macOS / Linux
+
+# Install dependencies
+pip install -e .
+```
+
+Or using the one-click script:
+```
+scripts\install.bat
 ```
 
 ---
 
-## Configuration
+### Step 5 — Configure (optional)
 
 ```bash
-cp .env.example .env
-# Edit .env — at minimum set WHISPER_MODEL_PATH if non-default
+copy .env.example .env
+```
+
+Open `.env` in any text editor. Key settings:
+
+```env
+# LLM backend: "ollama" (default) or "llamacpp"
+LECTURE_LLM__BACKEND=ollama
+
+# Whisper model size: tiny | base | small | medium | large-v3
+# large-v3 is the most accurate but slowest on CPU
+LECTURE_LLM__WHISPER__MODEL_SIZE=large-v3
+
+# Force a specific language (optional — leave blank for auto-detect)
+# LECTURE_LLM__WHISPER__LANGUAGE=ar
+
+# Override audio device (leave blank to capture default output)
+# LECTURE_LLM__AUDIO__INPUT_DEVICE=Headphones (My Device) [Loopback]
+
+# Ollama settings
+LECTURE_LLM__OLLAMA__CHAT_MODEL=gpt-oss:20b
+LECTURE_LLM__OLLAMA__EMBEDDING_MODEL=nomic-embed-text
 ```
 
 ---
 
-## Running
+### Step 6 — Run
 
 ```bash
-# Full app (API + GUI)
+# Launch full app (GUI + API)
 lecture-llm
 
-# API server only (headless / scripting)
-lecture-llm api --port 8765
-
-# Direct Python
-python -m lecture_llm.main
+# Or use the launcher script
+scripts\run.bat
 ```
+
+On first run, Lecture LLM will:
+1. Create the `data/` directory structure
+2. Download the Whisper `large-v3` model (~3 GB) from HuggingFace — **this only happens once**
+3. Open the main window
 
 ---
 
-## Project Structure
+## 🎯 How to Use
 
-```
-lecture_llm/
-├── core/                   # Domain models, interfaces, events, exceptions
-│   ├── domain.py           # Pydantic domain objects (Lecture, TranscriptChunk, …)
-│   ├── interfaces.py       # Protocol interfaces for all adapters
-│   ├── events.py           # In-process async event bus
-│   └── exceptions.py       # Domain + infrastructure exceptions
-│
-├── application/            # Use cases (no I/O, depends on interfaces)
-│   ├── lecture_service.py  # Lecture CRUD
-│   ├── pipeline.py         # Real-time recording pipeline
-│   ├── summary_service.py  # Summary generation
-│   └── rag_service.py      # RAG query pipeline
-│
-├── infrastructure/         # Concrete adapters
-│   ├── audio/capture.py    # FFmpeg audio capture
-│   ├── whisper/client.py   # whisper.cpp subprocess wrapper
-│   ├── ollama/client.py    # Ollama HTTP client (chat + embed)
-│   └── persistence/        # SQLAlchemy models + repositories
-│       ├── database.py
-│       ├── models.py
-│       └── repositories.py
-│
-├── api/                    # FastAPI internal layer
-│   ├── app.py              # Application factory
-│   ├── deps.py             # Dependency injection
-│   ├── schemas.py          # Request/response Pydantic models
-│   └── routes/
-│       ├── lectures.py
-│       ├── transcripts.py
-│       └── rag.py
-│
-├── ui/                     # PySide6 desktop GUI
-│   ├── workers/
-│   │   └── recording_worker.py   # QThread wrapping asyncio pipeline
-│   └── views/
-│       ├── main_window.py
-│       ├── lecture_panel.py
-│       ├── transcript_panel.py
-│       └── rag_panel.py
-│
-├── config/settings.py      # Pydantic-settings configuration
-├── logging_config.py       # Structured logging setup
-└── main.py                 # CLI entry point
-```
+### Recording a Lecture
+
+1. Click **"+ New Lecture"** → enter a title and optional subject
+2. Select your audio device from the **Audio** dropdown (or leave as "Default Output Device" to capture speakers/headphones)
+3. Click **"▶ Start"** to begin recording
+4. The red pulsing dot and timer show that recording is active
+5. Transcribed text appears in the **Transcript** tab in real-time
+6. Click **"■ Stop"** when the lecture ends
+
+> **Tip:** Lecture LLM captures **system audio** (what's playing through your speakers or headphones), not your microphone. This is perfect for recording online lectures, YouTube videos, or any audio playing on your PC.
+
+### Asking Questions (Ask AI)
+
+1. Select a lecture from the left panel
+2. Go to the **Ask AI** tab
+3. Type your question and press Enter or click **Ask**
+
+The AI will:
+- Search your lecture transcripts for relevant content (shown in **teal**: "AI — from your lectures")
+- If nothing relevant is found, answer from its general knowledge (shown in **orange**: "AI — general knowledge")
+
+### Generating a Summary
+
+1. Select a lecture
+2. Click **"Summarize"** in the toolbar
+3. The summary appears in the **Summary** tab
+
+> Currently generates a **Detailed** summary. More types (Brief, Bullet Points, Study Guide) are supported via API.
+
+### Exporting a Transcript
+
+In the **Transcript** tab, click **"Export"** to save the full transcript as a `.txt` file.
 
 ---
 
-## Real-Time Pipeline
-
-```
-FFmpeg (20s chunks)
-      │  AudioChunkReady (asyncio.Queue)
-      ▼
-TranscriptionWorker  ←  whisper.cpp subprocess
-      │  TranscriptChunk saved to SQLite
-      │  TranscriptionComplete event → UI
-      ▼ (asyncio.Queue)
-EmbeddingWorker  ←  Ollama /api/embed
-      │  Embedding saved to SQLite
-      │  EmbeddingComplete event
-      ▼
-    SQLite (WAL mode)
-```
-
----
-
-## RAG Query Flow
-
-1. Embed user query with `nomic-embed-text`
-2. Cosine similarity search over all chunk embeddings
-3. Top-K chunks injected into prompt as context
-4. `llama3.2` generates a grounded answer with citations
-5. Response + source chunks returned to UI
-
----
-
-## Running Tests
+## 🏗️ Building the EXE (Windows)
 
 ```bash
-pytest tests/ -v
+# Install build dependencies
+pip install pyinstaller
+
+# Build
+scripts\build_exe.bat
+```
+
+The EXE will be created at `dist\LectureLLM\LectureLLM.exe`.
+
+> **Note:** The EXE bundles Python and all dependencies (~400 MB). The Whisper model (~3 GB) and Ollama are still required separately.
+
+---
+
+## 🗂️ Project Structure
+
+```
+LectureLLM/
+├── lecture_llm/
+│   ├── core/               # Domain models, interfaces, events, exceptions
+│   ├── application/        # Use cases: pipeline, RAG, summary, lecture service
+│   ├── infrastructure/     # Audio capture, Whisper, Ollama, llama.cpp, SQLite
+│   ├── api/                # FastAPI internal server (localhost:8765)
+│   ├── ui/                 # PySide6 GUI
+│   └── config/             # All settings via pydantic-settings
+├── scripts/
+│   ├── install.bat         # One-click installer (Windows)
+│   ├── run.bat             # Launcher
+│   └── build_exe.bat       # PyInstaller build script
+├── tests/
+├── .env.example            # Configuration template
+└── pyproject.toml
 ```
 
 ---
 
-## Error Handling Strategy
+## ⚙️ Architecture
 
-| Scenario | Behaviour |
-|---|---|
-| FFmpeg not found | `AudioCaptureError` raised, displayed in status bar |
-| whisper.cpp fails on chunk N | Chunk marked FAILED, pipeline continues |
-| Ollama offline | `OllamaUnavailableError` → HTTP 503, UI shows graceful message |
-| Model not pulled | `ModelNotFoundError` → clear user message with fix command |
-| DB write fails | Logged + event published, no crash |
-| UI worker crash | `recording_error` signal → status bar message |
+```
+┌─────────────────────────────────────────────────────┐
+│                    PySide6 GUI                       │
+│  Lecture List │ Transcript │ Summary │ Ask AI        │
+└───────────────────────┬─────────────────────────────┘
+                        │ HTTP (localhost:8765)
+┌───────────────────────▼─────────────────────────────┐
+│                  FastAPI Internal API                 │
+└───────────────────────┬─────────────────────────────┘
+                        │
+┌───────────────────────▼─────────────────────────────┐
+│              Application Layer (use cases)            │
+│  RecordingPipeline │ RAGService │ SummaryService     │
+└──────┬────────────────────────────┬──────────────────┘
+       │                            │
+┌──────▼──────┐            ┌───────▼───────────────────┐
+│ faster-     │            │  Ollama / llama.cpp        │
+│ whisper     │            │  Chat + Embeddings         │
+└──────┬──────┘            └───────────────────────────┘
+       │
+┌──────▼──────────────────────────────────────────────┐
+│              SQLite (WAL mode) via SQLAlchemy         │
+│  Lectures │ TranscriptChunks │ Embeddings │ Summaries │
+└─────────────────────────────────────────────────────┘
+```
+
+**Real-time pipeline:**
+```
+WASAPI Loopback (20s chunks)
+        │
+        ▼
+faster-whisper (thread pool) → TranscriptChunk → SQLite
+        │
+        ▼
+Ollama /api/embed → Embedding → SQLite → RAG ready
+```
 
 ---
 
-## License
+## 🛠️ Troubleshooting
 
-MIT
+| Problem | Solution |
+|---|---|
+| **No audio devices listed** | Click ↺ to refresh. Make sure audio is playing before recording. |
+| **Transcription produces empty text** | Audio too quiet. Try speaking closer or increasing system volume. |
+| **Whisper model downloading slowly** | First-run only (~3 GB). Wait for it to complete. |
+| **"Ollama model not found"** | Run `ollama pull gpt-oss:20b` and `ollama pull nomic-embed-text` |
+| **Summary failed** | Ensure Ollama is running: open a terminal and run `ollama serve` |
+| **Arabic text appears LTR** | The transcript panel auto-detects RTL — ensure Whisper detected Arabic (check logs) |
+| **App won't start** | Check that Python 3.11+ is installed and `.venv` is activated |
+
+---
+
+## 🔧 Configuration Reference
+
+All settings can be set in `.env` using the prefix `LECTURE_LLM__`:
+
+| Setting | Default | Description |
+|---|---|---|
+| `LECTURE_LLM__BACKEND` | `ollama` | LLM backend: `ollama` or `llamacpp` |
+| `LECTURE_LLM__WHISPER__MODEL_SIZE` | `large-v3` | Whisper model size |
+| `LECTURE_LLM__WHISPER__LANGUAGE` | `auto` | Transcription language (BCP-47 or `auto`) |
+| `LECTURE_LLM__AUDIO__CHUNK_SECONDS` | `20` | Audio chunk duration in seconds |
+| `LECTURE_LLM__AUDIO__INPUT_DEVICE` | `` | Audio device name (empty = default output) |
+| `LECTURE_LLM__OLLAMA__BASE_URL` | `http://localhost:11434` | Ollama server URL |
+| `LECTURE_LLM__OLLAMA__CHAT_MODEL` | `gpt-oss:20b` | Chat model name |
+| `LECTURE_LLM__OLLAMA__EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model name |
+| `LECTURE_LLM__LLAMACPP__BASE_URL` | `http://localhost:8080` | llama.cpp server URL |
+| `LECTURE_LLM__APP__API_PORT` | `8765` | Internal API port |
+
+---
+
+## 📜 License
+
+MIT — free for personal and commercial use.

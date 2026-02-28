@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 from uuid import UUID
 
 from lecture_llm.config import get_settings
@@ -227,6 +228,15 @@ class RecordingPipeline:
                     await self._embedding_q.put(saved_chunk)
             except Exception as exc:
                 logger.error("Failed to persist chunk seq=%d: %s", event.sequence, exc)
+
+            # Delete the audio file after transcription to save disk space
+            try:
+                audio_path = Path(event.audio_file)
+                if audio_path.exists():
+                    audio_path.unlink()
+                    logger.debug("Deleted audio chunk: %s", audio_path.name)
+            except OSError as exc:
+                logger.warning("Could not delete audio file %s: %s", event.audio_file, exc)
 
             self._transcription_q.task_done()
 
