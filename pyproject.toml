@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lecture-llm"
+version = "0.1.0"
+description = "Offline-first AI knowledge engine for students"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lecture LLM Contributors" }]
+
+dependencies = [
+    # Web / API
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "httpx>=0.27.0",
+
+    # ORM / DB
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13.1",
+    "aiosqlite>=0.20.0",
+
+    # Data validation
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+
+    # Audio / ML
+    "numpy>=1.26.0",
+    "faster-whisper>=1.0.0",
+    "pyaudiowpatch>=0.2.12; sys_platform == 'win32'",
+
+    # UI
+    "PySide6>=6.7.0",
+
+    # Utilities
+    "structlog>=24.2.0",
+    "tenacity>=8.3.0",
+    "rich>=13.7.0",
+    "click>=8.1.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.7",
+    "pytest-qt>=4.4.0",
+    "ruff>=0.4.8",
+    "mypy>=1.10.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+lecture-llm = "lecture_llm.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lecture_llm"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
